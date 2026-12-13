@@ -2005,6 +2005,18 @@ function applyDefaults(loaded){
   if(state.pendingLevelUp===undefined) state.pendingLevelUp = null;
   if(!Array.isArray(state.effects)) state.effects = [];
   if(!Array.isArray(state.journal)) state.journal = [];
+  // One-time: Trent receives the Commander's Sword (homebrew). Added once, then it's his to edit or remove.
+  if(!state.gaveCommandersSword && /^trent yubin$/i.test((state.name||'').trim())){
+    state.gaveCommandersSword = true;
+    if(!(state.attacks||[]).some(x=>/commander'?s sword/i.test(x.name||''))){
+      state.attacks.push({
+        name:"Commander's Sword", bonus:'+6', dmg:'1d6+3 slash + 1d6 force', props:['Finesse'], mastery:'',
+        notes:'Katana, +1 to hit. Used one-handed like a scimitar (Human). Small wielders use it two-handed: 1d8 slash + 1d6 force.',
+        magic:true, attuned:false, uses:3, usesUsed:0, restType:'long',
+        detail:"Requires attunement. Finesse katana forged for nakudama warriors in the age of Oghmai. +1 to attack rolls.\nSMALL wielder (Nakudama, Red Dara): finesse two-handed medium blade. 1d8 slashing + 1d6 force.\nLarger wielder (Human, blue dara): may use it one-handed like a scimitar. 1d6 slashing + 1d6 force.\nCurved blade is inscribed with Naku-naku. \"Thrust this end towards enemy\" is on the blade; \"Commanding officer holds here\" is on the handle.\n\nCommander's Strike (3 per day): when you take the Attack action, you can forgo one of your attacks and use a bonus action to direct a companion to strike. It happens regardless of initiative order. Choose a friendly creature who can see or hear you. It immediately uses its reaction to make one attack, adding 1d8 to the attack OR damage roll."
+      });
+    }
+  }
   if(!state.hitDiceUsed) state.hitDiceUsed = {a:0,b:0};
   if(!Array.isArray(state.conditions)) state.conditions = [];
   if(!Number.isFinite(state.exhaustion)) state.exhaustion = 0;
