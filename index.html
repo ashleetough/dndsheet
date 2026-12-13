@@ -292,6 +292,10 @@
   .mw-pips{display:flex;gap:6px;margin-top:6px;align-items:center;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ink-dim);}
   .mw-pip{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--arcane);cursor:pointer;}
   .mw-pip.used{background:var(--arcane);opacity:.5;}
+  .mw-ability{margin-top:8px;padding:8px 10px;border-left:3px solid var(--arcane);background:var(--card-2);border-radius:0 var(--radius) var(--radius) 0;}
+  .mw-ability textarea{margin-top:6px;min-height:70px;}
+  .mw-ab-name{flex:1;background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:6px 8px;border-radius:2px;font-family:var(--display);font-size:15px;}
+  .mw-ab-title{font-family:var(--display);font-size:16px;color:var(--arcane);}
   .mw-detail{margin-top:6px;font-size:12px;color:var(--ink-dim);line-height:1.5;}
   .mw-detail summary{cursor:pointer;color:var(--arcane);font-family:'JetBrains Mono',monospace;font-size:11px;}
   .mw-detail p{margin:6px 0 0;white-space:pre-line;}
@@ -2005,6 +2009,14 @@ function applyDefaults(loaded){
   if(state.pendingLevelUp===undefined) state.pendingLevelUp = null;
   if(!Array.isArray(state.effects)) state.effects = [];
   if(!Array.isArray(state.journal)) state.journal = [];
+  (state.attacks||[]).forEach(a=>{
+    if(!a.magic) return;
+    if(!Array.isArray(a.abilities)) a.abilities = [];
+    if(a.uses>0 && !a.abilities.length){
+      a.abilities.push({name:'Special ability', detail:'', uses:a.uses, usesUsed:a.usesUsed||0, restType:a.restType||'long'});
+    }
+    delete a.uses; delete a.usesUsed; delete a.restType;
+  });
   // One-time: Trent receives the Commander's Sword (homebrew). Added once, then it's his to edit or remove.
   if(!state.gaveCommandersSword && /^trent yubin$/i.test((state.name||'').trim())){
     state.gaveCommandersSword = true;
@@ -2012,8 +2024,10 @@ function applyDefaults(loaded){
       state.attacks.push({
         name:"Commander's Sword", bonus:'+6', dmg:'1d6+3 slash + 1d6 force', props:['Finesse'], mastery:'',
         notes:'Katana, +1 to hit. Used one-handed like a scimitar (Human). Small wielders use it two-handed: 1d8 slash + 1d6 force.',
-        magic:true, attuned:false, uses:3, usesUsed:0, restType:'long',
-        detail:"Requires attunement. Finesse katana forged for nakudama warriors in the age of Oghmai. +1 to attack rolls.\nSMALL wielder (Nakudama, Red Dara): finesse two-handed medium blade. 1d8 slashing + 1d6 force.\nLarger wielder (Human, blue dara): may use it one-handed like a scimitar. 1d6 slashing + 1d6 force.\nCurved blade is inscribed with Naku-naku. \"Thrust this end towards enemy\" is on the blade; \"Commanding officer holds here\" is on the handle.\n\nCommander's Strike (3 per day): when you take the Attack action, you can forgo one of your attacks and use a bonus action to direct a companion to strike. It happens regardless of initiative order. Choose a friendly creature who can see or hear you. It immediately uses its reaction to make one attack, adding 1d8 to the attack OR damage roll."
+        magic:true, attuned:false,
+        detail:"Requires attunement. Finesse katana forged for nakudama warriors in the age of Oghmai. +1 to attack rolls.\nSMALL wielder (Nakudama, Red Dara): finesse two-handed medium blade. 1d8 slashing + 1d6 force.\nLarger wielder (Human, blue dara): may use it one-handed like a scimitar. 1d6 slashing + 1d6 force.\nCurved blade is inscribed with Naku-naku. \"Thrust this end towards enemy\" is on the blade; \"Commanding officer holds here\" is on the handle.",
+        abilities:[{name:"Commander's Strike", uses:3, usesUsed:0, restType:'long',
+          detail:"When you take the Attack action on your turn, you can forgo one of your attacks and use a bonus action to direct one of your companions to strike with a weapon attack. This happens regardless of initiative order. Choose a friendly creature who can see or hear you. That creature can immediately use its reaction to make one attack, adding 1d8 to the attack OR damage roll."}]
       });
     }
   }
@@ -2711,10 +2725,13 @@ function resetsForRest(kind){
     if(kind==='short' && (it.restType==='short'||it.restType==='both')) it.used=false;
   });
   (state.attacks||[]).forEach(a=>{
-    if(!a.magic || !a.uses) return;
-    const rt=a.restType||'long';
-    if(kind==='long' && rt!=='none') a.usesUsed=0;
-    if(kind==='short' && (rt==='short'||rt==='both')) a.usesUsed=0;
+    if(!a.magic) return;
+    (a.abilities||[]).forEach(ab=>{
+      if(!ab.uses) return;
+      const rt=ab.restType||'long';
+      if(kind==='long' && rt!=='none') ab.usesUsed=0;
+      if(kind==='short' && (rt==='short'||rt==='both')) ab.usesUsed=0;
+    });
   });
   state.superiority.used=0;
   if(state.classResource){
@@ -3056,12 +3073,17 @@ function renderAttacks(){
       <div class="mw-row"><label><input type="checkbox" class="mw-toggle" data-i="${i}" ${atk.magic?'checked':''}> ✨ Magic weapon</label></div>
       ${atk.magic ? `<div class="mw-box">
         <div class="mw-row" style="margin-top:0;"><label><input type="checkbox" class="mw-attuned" data-i="${i}" ${atk.attuned?'checked':''}> Attuned</label></div>
-        <div class="li-field-label" style="margin-top:8px;">What it does</div>
-        <textarea class="mw-detail-input" data-i="${i}" placeholder="Paste the item's rules text here">${escapeHtml(atk.detail||'')}</textarea>
-        <div class="mw-row">Special uses <input type="number" min="0" class="mw-uses" data-i="${i}" value="${atk.uses||0}">
-          <select class="mw-rest" data-i="${i}">
-            ${[['long','per long rest'],['short','per short rest'],['both','per short or long rest'],['none','no recharge']].map(([v,l])=>`<option value="${v}"${(atk.restType||'long')===v?' selected':''}>${l}</option>`).join('')}
-          </select></div>
+        <div class="li-field-label" style="margin-top:8px;">About this weapon</div>
+        <textarea class="mw-detail-input" data-i="${i}" placeholder="General description, size versions, inscriptions, passive bonuses">${escapeHtml(atk.detail||'')}</textarea>
+        <div class="li-field-label" style="margin-top:10px;">Abilities / moves</div>
+        ${(atk.abilities||[]).map((ab,j)=>`<div class="mw-ability">
+          <div class="li-top"><input class="mw-ab-name" data-i="${i}" data-j="${j}" value="${escapeHtml(ab.name||'')}" placeholder="Ability name"><button class="li-del mw-ab-del" data-i="${i}" data-j="${j}">×</button></div>
+          <textarea class="mw-ab-detail" data-i="${i}" data-j="${j}" placeholder="What it does">${escapeHtml(ab.detail||'')}</textarea>
+          <div class="mw-row">Uses <input type="number" min="0" class="mw-ab-uses" data-i="${i}" data-j="${j}" value="${ab.uses||0}">
+            <select class="mw-ab-rest" data-i="${i}" data-j="${j}">${[['long','per long rest'],['short','per short rest'],['both','per short or long rest'],['none','no recharge']].map(([v,l])=>`<option value="${v}"${(ab.restType||'long')===v?' selected':''}>${l}</option>`).join('')}</select>
+            <span style="opacity:.7;">(0 = no limit)</span></div>
+        </div>`).join('')}
+        <button class="hp-btn mw-ab-add" data-i="${i}" style="margin-top:8px;">+ Add ability</button>
       </div>` : ''}
     `;
     wrap.appendChild(div);
@@ -3074,7 +3096,7 @@ function renderAttacks(){
   });
   wrap.querySelectorAll('.mw-toggle').forEach(c=>c.addEventListener('change', ()=>{
     const a=state.attacks[c.dataset.i]; a.magic=c.checked;
-    if(a.magic && a.restType===undefined) a.restType='long';
+    if(a.magic && !Array.isArray(a.abilities)) a.abilities=[];
     renderAttacks(); renderCombatMode(); scheduleSave();
   }));
   wrap.querySelectorAll('.mw-attuned').forEach(c=>c.addEventListener('change', ()=>{
@@ -3083,13 +3105,13 @@ function renderAttacks(){
   wrap.querySelectorAll('.mw-detail-input').forEach(t=>t.addEventListener('input', ()=>{
     state.attacks[t.dataset.i].detail=t.value; renderCombatMode(); scheduleSave();
   }));
-  wrap.querySelectorAll('.mw-uses').forEach(t=>t.addEventListener('input', ()=>{
-    const a=state.attacks[t.dataset.i]; a.uses=Math.max(0,parseInt(t.value)||0);
-    a.usesUsed=Math.min(a.usesUsed||0,a.uses); renderCombatMode(); scheduleSave();
-  }));
-  wrap.querySelectorAll('.mw-rest').forEach(t=>t.addEventListener('change', ()=>{
-    state.attacks[t.dataset.i].restType=t.value; scheduleSave();
-  }));
+  const ab=(el)=>state.attacks[el.dataset.i].abilities[el.dataset.j];
+  wrap.querySelectorAll('.mw-ab-name').forEach(t=>t.addEventListener('input', ()=>{ ab(t).name=t.value; renderCombatMode(); scheduleSave(); }));
+  wrap.querySelectorAll('.mw-ab-detail').forEach(t=>t.addEventListener('input', ()=>{ ab(t).detail=t.value; renderCombatMode(); scheduleSave(); }));
+  wrap.querySelectorAll('.mw-ab-uses').forEach(t=>t.addEventListener('input', ()=>{ const x=ab(t); x.uses=Math.max(0,parseInt(t.value)||0); x.usesUsed=Math.min(x.usesUsed||0,x.uses); renderCombatMode(); scheduleSave(); }));
+  wrap.querySelectorAll('.mw-ab-rest').forEach(t=>t.addEventListener('change', ()=>{ ab(t).restType=t.value; scheduleSave(); }));
+  wrap.querySelectorAll('.mw-ab-del').forEach(t=>t.addEventListener('click', ()=>{ state.attacks[t.dataset.i].abilities.splice(parseInt(t.dataset.j),1); renderAttacks(); renderCombatMode(); scheduleSave(); }));
+  wrap.querySelectorAll('.mw-ab-add').forEach(t=>t.addEventListener('click', ()=>{ state.attacks[t.dataset.i].abilities.push({name:'New ability', detail:'', uses:0, usesUsed:0, restType:'long'}); renderAttacks(); scheduleSave(); }));
   wrap.querySelectorAll('.li-del').forEach(btn=>{
     btn.addEventListener('click', ()=>{
       state.attacks.splice(parseInt(btn.dataset.i),1);
@@ -3738,8 +3760,12 @@ function renderCombatMode(){
           ${atk.notes ? `<br><span style="color:var(--ink-dim);">${escapeHtml(atk.notes)}</span>` : ''}
         </div>
         ${(propBadges || masteryBadge) ? `<div class="wp-chip-row">${propBadges}${masteryBadge}</div>` : ''}
-        ${atk.magic && atk.uses>0 ? `<div class="mw-pips">Uses ${Array.from({length:atk.uses},(_,k)=>`<span class="mw-pip${k<(atk.usesUsed||0)?' used':''}" data-i="${i}" data-k="${k}"></span>`).join('')}</div>` : ''}
-        ${atk.magic && atk.detail ? `<details class="mw-detail"><summary>What it does</summary><p>${escapeHtml(atk.detail)}</p></details>` : ''}
+        ${atk.magic && atk.detail ? `<details class="mw-detail"><summary>About this weapon</summary><p>${escapeHtml(atk.detail)}</p></details>` : ''}
+        ${atk.magic ? (atk.abilities||[]).map((ab,j)=>`<div class="mw-ability">
+          <div class="mw-ab-title">${escapeHtml(ab.name||'Ability')}</div>
+          ${ab.uses>0 ? `<div class="mw-pips">${Array.from({length:ab.uses},(_,k)=>`<span class="mw-pip${k<(ab.usesUsed||0)?' used':''}" data-i="${i}" data-j="${j}" data-k="${k}"></span>`).join('')}<span>${ab.uses-(ab.usesUsed||0)}/${ab.uses} left</span></div>` : ''}
+          ${ab.detail ? `<div class="mw-detail"><p>${escapeHtml(ab.detail)}</p></div>` : ''}
+        </div>`).join('') : ''}
         <div class="roll-calc-row">
           <div class="roll-calc-field">
             <label>d20 rolled</label>
@@ -3756,7 +3782,7 @@ function renderCombatMode(){
       atkWrap.appendChild(div);
     });
     atkWrap.querySelectorAll('.mw-pip').forEach(pip=>pip.addEventListener('click', ()=>{
-      const a=state.attacks[pip.dataset.i], k=parseInt(pip.dataset.k);
+      const a=state.attacks[pip.dataset.i].abilities[pip.dataset.j], k=parseInt(pip.dataset.k);
       a.usesUsed = (k < (a.usesUsed||0)) ? k : k+1;   // tap a used pip to give it back
       renderCombatMode(); scheduleSave();
     }));
@@ -4327,7 +4353,7 @@ function wireCoreInputs(){
     renderAttacks(); scheduleSave();
   });
   document.getElementById('add-magic-weapon').addEventListener('click', ()=>{
-    state.attacks.push({name:'New Magic Weapon', bonus:'+0', dmg:'', props:[], mastery:'', notes:'', magic:true, attuned:false, detail:'', uses:0, usesUsed:0, restType:'long'});
+    state.attacks.push({name:'New Magic Weapon', bonus:'+0', dmg:'', props:[], mastery:'', notes:'', magic:true, attuned:false, detail:'', abilities:[]});
     renderAttacks(); renderCombatMode(); scheduleSave();
   });
   ['cp','sp','ep','gp','pp'].forEach(k=>{
