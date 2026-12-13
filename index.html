@@ -2017,6 +2017,17 @@ function applyDefaults(loaded){
     }
     delete a.uses; delete a.usesUsed; delete a.restType;
   });
+  // Repair: a Commander's Sword saved by an earlier version has its move in the wrong place or blank.
+  (state.attacks||[]).forEach(x=>{
+    if(!x.magic || !/commander'?s sword/i.test(x.name||'')) return;
+    const has = (x.abilities||[]).some(ab=>/commander/i.test(ab.name||'') && (ab.detail||'').trim());
+    if(has) return;
+    const old = (x.abilities||[]).find(ab=>ab.uses>0);
+    x.abilities = (x.abilities||[]).filter(ab=>!(ab.name==='Special ability' && !(ab.detail||'').trim()));
+    x.abilities.unshift({name:"Commander's Strike", uses:3, usesUsed: old?Math.min(3,old.usesUsed||0):0, restType:'long',
+      detail:"When you take the Attack action on your turn, you can forgo one of your attacks and use a bonus action to direct one of your companions to strike with a weapon attack. This happens regardless of initiative order. Choose a friendly creature who can see or hear you. That creature can immediately use its reaction to make one attack, adding 1d8 to the attack OR damage roll."});
+    x.detail = (x.detail||'').replace(/\n*Commander's Strike \(3 per day\):[\s\S]*$/,'').trim();
+  });
   // One-time: Trent receives the Commander's Sword (homebrew). Added once, then it's his to edit or remove.
   if(!state.gaveCommandersSword && /^trent yubin$/i.test((state.name||'').trim())){
     state.gaveCommandersSword = true;
